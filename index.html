@@ -1,0 +1,1495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Donor Matcher</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+
+      .small-img {
+    width: 60px;   /* change as per you */
+    height: auto;
+}
+        /* Custom styles for better aesthetics and readability */
+        :root {
+            --primary: #4f46e5; /* Indigo-600 */
+            --secondary: #10b981; /* Emerald-500 */
+            --danger: #ef4444; /* Red-500 */
+            --bg-light: #f9fafb;
+            --bg-dark: #1f2937;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-light);
+            min-height: 100vh;
+        }
+
+        /* Card and container styling */
+        .card {
+            background-color: white;
+            border-radius: 1rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s;
+        }
+
+        /* Button base styling */
+        .btn {
+            padding: 0.75rem 1.5rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            text-align: center;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.1s;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: white;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background-color: #4338ca;
+            transform: translateY(-1px);
+        }
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background-color: var(--secondary);
+            color: white;
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background-color: #059669;
+            transform: translateY(-1px);
+        }
+        
+        .tab-button.active {
+            border-bottom: 3px solid var(--primary);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        /* Status badges */
+        .status-badge {
+            padding: 2px 8px;
+            border-radius: 0.5rem;
+            font-size: 0.75rem;
+            font-weight: 500;
+            display: inline-block;
+        }
+        .status-pending { background-color: #fcd34d; color: #92400e; } /* Amber-300 */
+        .status-matched { background-color: #60a5fa; color: #1e40af; } /* Blue-400 */
+        .status-completed { background-color: #34d399; color: #065f46; } /* Emerald-400 */
+
+        /* Message box styling (for alerts/confirmations) */
+        #message-box {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 100;
+            max-width: 90vw;
+            width: 400px;
+        }
+
+        /* Chat styles */
+        .chat-message-bubble {
+            max-width: 85%;
+            padding: 8px 12px;
+            border-radius: 12px;
+            word-wrap: break-word;
+        }
+        .message-incoming {
+            background-color: #e5e7eb; /* Gray-200 */
+            border-top-left-radius: 4px;
+        }
+        .message-outgoing {
+            background-color: var(--primary);
+            color: white;
+            border-top-right-radius: 4px;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+    <div id="app" class="max-w-4xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-extrabold text-gray-900 flex items-center justify-center">
+              <img class="small-img" src="logo.png" >
+                Smart Donor Matcher
+            </h1>
+            <p class="text-gray-500 text-lg mt-1">Connecting people with needs to people who can help.</p>
+        </header>
+
+        <div id="auth-container" class="card p-6 w-full max-w-sm mx-auto hidden">
+            <h2 id="auth-title" class="text-2xl font-bold mb-4 text-center text-gray-700">Login</h2>
+            <div id="auth-message" class="text-sm p-2 bg-red-100 text-red-600 rounded-md mb-4 hidden"></div>
+            
+            <input id="username-register" type="text" placeholder="Username (Required for Register)" class="w-full p-3 mb-4 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500 hidden">
+            
+            <input id="email" type="email" placeholder="Email" class="w-full p-3 mb-4 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+            <input id="password" type="password" placeholder="Password" class="w-full p-3 mb-6 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+            
+            <button id="auth-button" class="btn btn-primary w-full mb-3">Sign In</button>
+            <button id="toggle-auth" class="text-sm text-indigo-600 hover:text-indigo-800 w-full text-center">New user? Register Here</button>
+
+            <p class="text-xs text-gray-500 text-center mt-4">
+                <span id="anon-loader" class="hidden">Signing in anonymously...</span>
+                <button id="sign-in-anon" class="text-indigo-500 hover:underline">Continue Anonymously</button>
+            </p>
+        </div>
+
+        <div id="main-app" class="hidden">
+            <div class="mb-6 p-4 bg-indigo-50 rounded-lg flex flex-col sm:flex-row justify-between items-center">
+                <p class="text-sm font-medium text-indigo-700 mb-2 sm:mb-0">
+                    <span class="font-bold">Username:</span> 
+                    <span id="current-user-id" class="break-all text-xs bg-indigo-200 py-1 px-2 rounded-md">Loading...</span>
+                </p>
+                <button id="sign-out-button" class="text-sm text-red-600 hover:text-red-800 font-semibold transition duration-150">Sign Out</button>
+            </div>
+
+            <div class="flex border-b border-gray-200 mb-6">
+                <button id="tab-requests" data-tab="requests" class="tab-button py-2 px-4 transition duration-150 active">Requests</button>
+                <button id="tab-donations" data-tab="donations" class="tab-button py-2 px-4 transition duration-150">Donations</button>
+                <button id="tab-my-matches" data-tab="matches" class="tab-button py-2 px-4 transition duration-150">My Matches (<span id="match-count">0</span>)</button>
+                <button id="tab-profile" data-tab="profile" class="tab-button py-2 px-4 transition duration-150">Profile</button>
+            </div>
+
+            <div id="content-container">
+                <div id="view-list" class="space-y-4">
+                    <div id="list-header" class="flex justify-between items-center mb-4">
+                        <h2 id="list-title" class="text-2xl font-semibold text-gray-800">Latest Requests</h2>
+                        <button id="toggle-form-button" class="btn btn-primary flex items-center text-sm">
+                            <svg class="w-5 h-5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                            Post New
+                        </button>
+                    </div>
+
+                    <div id="filter-bar" class="card p-4 mb-6">
+                        <label for="search-input" class="text-sm font-medium text-gray-700 mr-2">Search Posts (Exact Title/Description Match):</label>
+                        <div class="flex">
+                            <input type="text" id="search-input" placeholder="Enter exact title or description to filter" class="mt-1 block w-full p-2 border border-gray-300 rounded-lg focus:ring-indigo-500 focus:border-indigo-500">
+                        </div>
+                    </div>
+                    <div id="current-list" class="space-y-4">
+                        <p id="loading-message" class="text-center text-gray-500">Loading data...</p>
+                        </div>
+                </div>
+
+                <div id="view-matches" class="hidden">
+                    <h2 class="text-2xl font-semibold text-gray-800 mb-4">My Active Matches</h2>
+                    <div id="matches-list" class="space-y-4">
+                        <p class="text-center text-gray-500" id="no-matches-msg">You have no active matches yet. Try connecting with a Request or Donation!</p>
+                        </div>
+                </div>
+
+                <div id="view-profile" class="hidden card p-6">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-6">User Profile</h2>
+                    <div class="space-y-4">
+                        <div class="p-4 bg-gray-50 rounded-lg">
+                            <p class="text-sm font-medium text-gray-500">Username</p>
+                            <p id="profile-username" class="text-lg font-semibold text-gray-900">Loading...</p>
+                        </div>
+                        <div class="p-4 bg-gray-50 rounded-lg">
+                            <p class="text-sm font-medium text-gray-500">Email</p>
+                            <p id="profile-email" class="text-lg font-semibold text-gray-900">Loading...</p>
+                        </div>
+                        
+                        <div id="profile-edit-section" class="space-y-3 hidden mt-6 p-4 bg-indigo-50 rounded-lg border border-indigo-200">
+                            <h3 class="font-bold text-indigo-700">Edit Profile</h3>
+                            <div>
+                                <label for="edit-username-input" class="block text-sm font-medium text-gray-700">New Username</label>
+                                <input type="text" id="edit-username-input" class="mt-1 block w-full p-2 border border-gray-300 rounded-lg">
+                            </div>
+                            <div class="flex space-x-2">
+                                <button id="save-profile-button" class="btn btn-primary text-sm">Save Changes</button>
+                                <button id="cancel-edit-button" type="button" class="px-3 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition text-sm">Cancel</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-8 flex justify-end">
+                        <button id="edit-profile-button" class="btn bg-indigo-500 hover:bg-indigo-600 text-white text-sm flex items-center">
+                            <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                            Edit Profile
+                        </button>
+                    </div>
+                </div>
+
+                <div id="view-chat" class="hidden card p-4">
+                    <div class="flex justify-between items-center border-b pb-3 mb-3">
+                        <h2 id="chat-title" class="text-xl font-bold text-gray-700"></h2>
+                        <button id="close-chat-button" class="text-sm text-red-500 hover:text-red-700">Close Chat</button>
+                    </div>
+
+                    <div id="chat-messages" class="h-96 overflow-y-auto mb-4 p-2 space-y-3 bg-gray-50 rounded-lg">
+                        </div>
+
+                    <div class="flex">
+                        <input id="chat-input" type="text" placeholder="Type your message..." class="flex-grow p-3 border border-gray-300 rounded-l-lg focus:ring-indigo-500 focus:border-indigo-500">
+                        <button id="send-chat-button" class="btn btn-primary rounded-l-none">Send</button>
+                    </div>
+                </div>
+
+                <div id="view-form" class="hidden card p-6">
+                    <h2 id="form-title" class="text-2xl font-bold mb-6 text-gray-700">Post a New Request</h2>
+                    <form id="post-form" class="space-y-4">
+                        <div>
+                            <label for="form-type" class="block text-sm font-medium text-gray-700">Type</label>
+                            <select id="form-type" required class="mt-1 block w-full p-3 border border-gray-300 rounded-lg">
+                                <option value="Request">Request (I need help)</option>
+                                <option value="Donation">Donation (I can offer help)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="form-title-input" class="block text-sm font-medium text-gray-700">Title</label>
+                            <input type="text" id="form-title-input" required class="mt-1 block w-full p-3 border border-gray-300 rounded-lg" placeholder="e.g., Need food for 3 days or Can offer carpentry skills">
+                        </div>
+                        <div id="form-image-group" class="hidden">
+                            <label for="form-image" class="block text-sm font-medium text-gray-700">Product Image (Optional, for Donations)</label>
+                            <input type="file" id="form-image" accept="image/png, image/jpeg" class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100">
+                            <p id="image-error" class="text-xs text-red-500 mt-1 hidden">Image size exceeds 1MB limit for database storage.</p>
+                        </div>
+                        <div>
+                            <label for="form-description" class="block text-sm font-medium text-gray-700">Description</label>
+                            <textarea id="form-description" rows="4" required class="mt-1 block w-full p-3 border border-gray-300 rounded-lg" placeholder="Provide details about what you need or what you are offering."></textarea>
+                        </div>
+                        <div class="flex justify-end space-x-3">
+                            <button type="button" id="cancel-form-button" class="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition">Cancel</button>
+                            <button type="submit" class="btn btn-primary" id="submit-post-button">Post Item</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="message-box" class="card p-6 hidden">
+        <h3 id="msg-title" class="text-xl font-bold mb-4 text-gray-700">Title</h3>
+        <p id="msg-body" class="mb-6 text-gray-600">Body</p>
+        <div id="msg-actions" class="flex justify-end space-x-3">
+            <button id="msg-cancel" class="px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300 transition">Cancel</button>
+            <button id="msg-confirm" class="btn btn-primary">Confirm</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-app.js";
+        import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, query, where, addDoc, serverTimestamp, orderBy, updateDoc, arrayUnion, arrayRemove, writeBatch, getDocs } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/10.12.3/firebase-firestore.js";
+
+        // ====================================================================
+        // === CRITICAL: LOCAL FIREBASE CONFIGURATION (EDIT THESE LINES) ======
+        // ====================================================================
+
+        // 1. Paste your Firebase project configuration JSON here as a string.
+        // NOTE: Ensure it is a single, valid JSON string wrapped in single quotes.
+        const LOCAL_FIREBASE_CONFIG_STRING = '{"apiKey": "AIzaSyAN1NOBHDdgz6b2LrwVOzOzxXcFheOST-A", "authDomain": "minor-project-a9a94.firebaseapp.com", "projectId": "minor-project-a9a94", "storageBucket": "minor-project-a9a94.firebasestorage.app", "messagingSenderId": "914377672972", "appId": "1:914377672972:web:0bd7fff1bcfd18c9132129"}';
+// For Firebase JS SDK v7.20.0 and later, measurementId is optional
+  
+        // 2. You can set a custom app ID here for your local instance
+        const LOCAL_APP_ID = 'smartmatch-local-v2';
+
+        // 3. Set this to 'true' if you want the app to automatically sign in anonymously instead of showing the Login/Register page first.
+        const AUTO_ANONYMOUS_SIGN_IN = false;
+        
+        // ====================================================================
+        // === END CONFIGURATION ==============================================
+        // ====================================================================
+
+        // Global Firebase instances and variables
+        let app, db, auth;
+        let userId = null;
+        let isAuthReady = false;
+        
+        // Data storage
+        let allRequests = [];
+        let allDonations = [];
+        let allMatches = [];
+        let currentChatId = null;
+        let currentChatMessages = [];
+        let usersCache = {}; // Cache for usernames
+
+        // App state
+        let currentView = 'requests'; // 'requests', 'donations', 'matches', 'form', 'chat', 'profile'
+        let currentSearchQuery = ''; // MODIFIED: Stores trimmed, lowercased query for exact search
+        let isLogin = true; // Auth state toggle
+
+        // DOM elements
+        const D = {
+            app: document.getElementById('app'),
+            authContainer: document.getElementById('auth-container'),
+            mainApp: document.getElementById('main-app'),
+            userIdDisplay: document.getElementById('current-user-id'),
+            // Auth
+            email: document.getElementById('email'),
+            password: document.getElementById('password'),
+            usernameRegister: document.getElementById('username-register'), // NEW
+            authTitle: document.getElementById('auth-title'),
+            authButton: document.getElementById('auth-button'),
+            authMessage: document.getElementById('auth-message'),
+            toggleAuth: document.getElementById('toggle-auth'),
+            signInAnon: document.getElementById('sign-in-anon'),
+            anonLoader: document.getElementById('anon-loader'),
+            signOutButton: document.getElementById('sign-out-button'),
+            // Tabs
+            tabRequests: document.getElementById('tab-requests'),
+            tabDonations: document.getElementById('tab-donations'),
+            tabMatches: document.getElementById('tab-my-matches'),
+            tabProfile: document.getElementById('tab-profile'), // NEW
+            matchCount: document.getElementById('match-count'),
+            // List View
+            viewList: document.getElementById('view-list'),
+            listTitle: document.getElementById('list-title'),
+            toggleFormButton: document.getElementById('toggle-form-button'),
+            // MODIFIED: Only searchInput remains
+            searchInput: document.getElementById('search-input'),
+            // END MODIFIED
+            currentList: document.getElementById('current-list'),
+            loadingMessage: document.getElementById('loading-message'),
+            // Match View
+            viewMatches: document.getElementById('view-matches'),
+            matchesList: document.getElementById('matches-list'),
+            noMatchesMsg: document.getElementById('no-matches-msg'),
+            // Profile View (NEW)
+            viewProfile: document.getElementById('view-profile'),
+            profileUsername: document.getElementById('profile-username'),
+            profileEmail: document.getElementById('profile-email'),
+            editProfileButton: document.getElementById('edit-profile-button'),
+            profileEditSection: document.getElementById('profile-edit-section'),
+            editUsernameInput: document.getElementById('edit-username-input'),
+            saveProfileButton: document.getElementById('save-profile-button'),
+            cancelEditButton: document.getElementById('cancel-edit-button'),
+            // Form View
+            viewForm: document.getElementById('view-form'),
+            formTitle: document.getElementById('form-title'),
+            postForm: document.getElementById('post-form'),
+            formType: document.getElementById('form-type'),
+            formTitleInput: document.getElementById('form-title-input'),
+            // formCategory removed
+            formDescription: document.getElementById('form-description'),
+            formImageGroup: document.getElementById('form-image-group'), 
+            formImage: document.getElementById('form-image'),             
+            imageError: document.getElementById('image-error'),           
+            cancelFormButton: document.getElementById('cancel-form-button'),
+            submitPostButton: document.getElementById('submit-post-button'),
+            // Chat View
+            viewChat: document.getElementById('view-chat'),
+            chatTitle: document.getElementById('chat-title'),
+            closeChatButton: document.getElementById('close-chat-button'),
+            chatMessages: document.getElementById('chat-messages'),
+            chatInput: document.getElementById('chat-input'),
+            sendChatButton: document.getElementById('send-chat-button'),
+            // Message Box (Modal)
+            msgBox: document.getElementById('message-box'),
+            msgTitle: document.getElementById('msg-title'),
+            msgBody: document.getElementById('msg-body'),
+            msgCancel: document.getElementById('msg-cancel'),
+            msgConfirm: document.getElementById('msg-confirm'),
+        };
+
+        // Collection definitions (Publicly accessible by all authenticated users)
+        const COLLECTIONS = {
+            REQUESTS: 'requests',
+            DONATIONS: 'donations',
+            MATCHES: 'matches',
+            CHATS: 'chats',
+            USERS: 'users', 
+        };
+        
+        // Status mapping for visual display
+        const STATUS_CLASSES = {
+            'Pending': 'status-pending',
+            'Matched': 'status-matched',
+            'Completed': 'status-completed'
+        };
+
+        /**
+         * Determines the Firebase configuration and initializes the app.
+         * Falls back to local config if the environment variables are not defined (i.e., running outside the Canvas).
+         */
+        function getFirebaseConfigAndInit() {
+            let firebaseConfig;
+            let initialAuthToken;
+            let appId;
+
+            // Check for Canvas environment globals first
+            if (typeof __firebase_config !== 'undefined' && typeof __app_id !== 'undefined') {
+                try {
+                    firebaseConfig = JSON.parse(__firebase_config);
+                    appId = __app_id;
+                    initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+                    console.log("Firebase: Initializing with Canvas environment config.");
+                } catch (e) {
+                    console.error("Error parsing Canvas Firebase config:", e);
+                    // Fallback to local config if parsing fails
+                    firebaseConfig = JSON.parse(LOCAL_FIREBASE_CONFIG_STRING);
+                    appId = LOCAL_APP_ID;
+                    initialAuthToken = null;
+                    console.log("Firebase: Falling back to Local configuration.");
+                }
+            } else {
+                // Use local config for local development
+                console.log("Firebase: Initializing with Local configuration.");
+                try {
+                    firebaseConfig = JSON.parse(LOCAL_FIREBASE_CONFIG_STRING);
+                    appId = LOCAL_APP_ID;
+                    initialAuthToken = null;
+                } catch (e) {
+                    console.error("CRITICAL ERROR: Failed to parse LOCAL_FIREBASE_CONFIG_STRING. Please ensure it is valid JSON wrapped in single quotes.");
+                    alertBox("Initialization Error", "Check console for config error.", "OK");
+                    return;
+                }
+            }
+            
+            // Set log level for debugging
+            setLogLevel('debug');
+
+            // Initialize Firebase
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+
+            // Path generator utility
+            window.getPublicCollectionRef = (collectionName) => {
+                return collection(db, `artifacts/${appId}/public/data/${collectionName}`);
+            };
+            window.getPrivateCollectionRef = (collectionName) => {
+                 if (!userId) {
+                    console.error("Attempted to access private collection before user ID was set.");
+                    return null;
+                }
+                return collection(db, `artifacts/${appId}/users/${userId}/${collectionName}`);
+            };
+
+            // Start authentication listener
+            onAuthStateChanged(auth, async (user) => {
+                isAuthReady = true;
+                if (user) {
+                    userId = user.uid;
+                    // Show username from cache, fallback to ID if cache is not yet ready
+                    D.userIdDisplay.textContent = usersCache[userId] || 'Loading...'; 
+                    console.log("Auth State Changed: User signed in with UID:", userId);
+                    showMainApp();
+                    // Start listening for data (Requests, Donations, Matches, and USERS)
+                    startDataListeners(); 
+                } else {
+                    userId = null;
+                    D.userIdDisplay.textContent = 'Guest';
+                    console.log("Auth State Changed: User signed out or not signed in.");
+                    // Only show auth screen if we are not actively trying to auto-sign in
+                    if (!AUTO_ANONYMOUS_SIGN_IN || initialAuthToken) {
+                        showAuthScreen(isLogin);
+                    }
+                }
+            });
+
+            // Handle initial sign-in attempt
+            if (initialAuthToken) {
+                signInWithCustomToken(auth, initialAuthToken).catch(error => {
+                    console.error("Error signing in with custom token. Falling back:", error);
+                    if (AUTO_ANONYMOUS_SIGN_IN) {
+                        handleAnonSignIn();
+                    } else {
+                        showAuthScreen(true);
+                    }
+                });
+            } else if (AUTO_ANONYMOUS_SIGN_IN) {
+                 // Auto-sign in anonymously if no token
+                 handleAnonSignIn();
+            } else {
+                // Show auth screen if no auto sign-in is enabled
+                showAuthScreen(true);
+            }
+        }
+
+        // --- UI Rendering Functions ---
+
+        /**
+         * Renders the current view (list, form, chat, matches, profile).
+         */
+        function renderView(newView) {
+            currentView = newView;
+            
+            // Hide all main views
+            D.viewList.classList.add('hidden');
+            D.viewMatches.classList.add('hidden');
+            D.viewForm.classList.add('hidden');
+            D.viewChat.classList.add('hidden');
+            D.viewProfile.classList.add('hidden'); // NEW
+
+            // Deactivate all tabs
+            D.tabRequests.classList.remove('active');
+            D.tabDonations.classList.remove('active');
+            D.tabMatches.classList.remove('active');
+            D.tabProfile.classList.remove('active'); // NEW
+            
+            // Note: searchInput is NOT cleared on tab change to non-list view, 
+            // as the 'input' listener updates currentSearchQuery instantly.
+
+            // Show the current view and activate the corresponding tab
+            switch (currentView) {
+                case 'requests':
+                    D.viewList.classList.remove('hidden');
+                    D.tabRequests.classList.add('active');
+                    D.listTitle.textContent = 'Latest Requests (I need help)';
+                    D.toggleFormButton.textContent = 'Post New Request';
+                    D.formType.value = 'Request'; // Sync form type
+                    renderList(allRequests, COLLECTIONS.REQUESTS);
+                    break;
+                case 'donations':
+                    D.viewList.classList.remove('hidden');
+                    D.tabDonations.classList.add('active');
+                    D.listTitle.textContent = 'Latest Donations (I can help)';
+                    D.toggleFormButton.textContent = 'Post New Donation';
+                    D.formType.value = 'Donation'; // Sync form type
+                    renderList(allDonations, COLLECTIONS.DONATIONS);
+                    break;
+                case 'matches':
+                    D.viewMatches.classList.remove('hidden');
+                    D.tabMatches.classList.add('active');
+                    renderMatches();
+                    break;
+                case 'profile': // NEW
+                    D.viewProfile.classList.remove('hidden');
+                    D.tabProfile.classList.add('active');
+                    renderProfile();
+                    break;
+                case 'form':
+                    D.viewForm.classList.remove('hidden');
+                    const type = D.formType.value;
+                    D.formTitle.textContent = type === 'Request' ? 'Post a New Request' : 'Post a New Donation';
+                    D.submitPostButton.textContent = type === 'Request' ? 'Post Request' : 'Post Donation';
+                    // Show image input only for Donations
+                    D.formImageGroup.classList.toggle('hidden', type === 'Request');
+                    D.imageError.classList.add('hidden');
+                    break;
+                case 'chat':
+                    D.viewChat.classList.remove('hidden');
+                    renderChat();
+                    break;
+                default:
+                    // Fallback to requests view
+                    renderView('requests');
+                    break;
+            }
+        }
+
+        /**
+         * Renders the list of Requests or Donations based on the current filter.
+         */
+        function renderList(items, type) {
+            D.loadingMessage.classList.add('hidden');
+            D.currentList.innerHTML = '';
+            
+            // MODIFIED: Apply exact match search filter
+            // currentSearchQuery is already lowercased and trimmed from the 'input' listener
+            const searchTerms = currentSearchQuery; 
+
+            const filteredItems = items.filter(item => {
+                if (item.isDeleted) return false;
+                if (!searchTerms) return true; // Show all if no search query
+                
+                // Search for EXACT MATCH in title or description (case-insensitive)
+                const titleMatch = (item.title && item.title.toLowerCase().trim() === searchTerms);
+                const descMatch = (item.description && item.description.toLowerCase().trim() === searchTerms);
+                
+                return titleMatch || descMatch;
+            });
+            // END MODIFIED
+
+            if (filteredItems.length === 0) {
+                D.currentList.innerHTML = `<p class="text-center text-gray-500 p-8 card">No ${type} found matching the exact search criteria.</p>`;
+                return;
+            }
+
+            filteredItems.forEach(item => {
+                const isMyPost = item.posterId === userId;
+                const isCompleted = item.status === 'Completed';
+                const isMatched = item.status === 'Matched';
+
+                // Determine action button
+                let buttonText = 'Connect';
+                let buttonClass = 'btn-secondary';
+                let buttonAction = 'connect';
+                let buttonDisabled = isCompleted || (isMatched && !isMyPost);
+                
+                if (isMyPost) {
+                    if (isCompleted) {
+                        buttonText = 'Completed';
+                        buttonClass = 'bg-gray-300 text-gray-600 cursor-default';
+                        buttonAction = 'none';
+                        buttonDisabled = true;
+                    } else if (isMatched) {
+                        buttonText = 'Mark Fulfilled';
+                        buttonClass = 'bg-yellow-500 hover:bg-yellow-600 text-white';
+                        buttonAction = 'fulfill';
+                        buttonDisabled = false;
+                    } else {
+                        // Pending
+                        buttonText = 'Delete Post';
+                        buttonClass = 'bg-red-500 hover:bg-red-600';
+                        buttonAction = 'delete';
+                        // Disable delete if there are active matches (though matches should set status to Matched, this is a safeguard)
+                        buttonDisabled = isMatched && allMatches.some(m => m.itemId === item.id);
+                    }
+                } else {
+                    // Not my post
+                    if (isCompleted) {
+                        buttonText = 'Fulfilled';
+                        buttonClass = 'bg-gray-300 text-gray-600 cursor-default';
+                        buttonDisabled = true;
+                        buttonAction = 'none';
+                    } else if (isMatched) {
+                        buttonText = 'Matched';
+                        buttonClass = 'bg-gray-400 text-white cursor-default';
+                        buttonDisabled = true;
+                        buttonAction = 'none';
+                    }
+                }
+                
+                // Use usersCache for poster label
+                const posterName = usersCache[item.posterId] || (item.posterId ? item.posterId.substring(0, 8) + '...' : 'Unknown');
+                const posterLabel = isMyPost ? 'You' : posterName;
+                
+                // Card color based on type
+                const cardBorderColor = type === COLLECTIONS.REQUESTS ? 'border-red-500' : 'border-emerald-500';
+                
+                const dateDisplay = item.timestamp && item.timestamp.seconds 
+                    ? new Date(item.timestamp.seconds * 1000).toLocaleDateString()
+                    : 'Pending...';
+                    
+                const statusBadgeClass = STATUS_CLASSES[item.status] || STATUS_CLASSES['Pending'];
+                
+                // Image display for donations
+                const imageHtml = item.base64Image ? 
+                    `<img src="${item.base64Image}" alt="${item.title}" class="w-20 h-20 object-cover rounded-md mr-4 hidden sm:block">` : '';
+
+                const itemHtml = `
+                    <div class="card p-4 border-l-4 ${cardBorderColor} flex justify-between items-center">
+                        <div class="flex items-start flex-1 min-w-0">
+                            ${imageHtml}
+                            <div class="flex-1">
+                                <h3 class="text-lg font-bold text-gray-800">${item.title}</h3>
+                                <p class="text-sm text-gray-600 truncate">${item.description}</p>
+                                <div class="mt-2 text-xs text-gray-500 space-x-3 flex items-center">
+                                    <span class="${statusBadgeClass} status-badge">${item.status}</span>
+                                    <span class="font-medium">Posted by: ${posterLabel}</span>
+                                    <span>| ${dateDisplay}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <button 
+                            data-id="${item.id}" 
+                            data-action="${buttonAction}" 
+                            data-type="${type}"
+                            data-poster-id="${item.posterId}"
+                            class="btn ${buttonClass} text-sm w-full md:w-auto mt-3 md:mt-0"
+                            ${buttonDisabled ? 'disabled' : ''}
+                        >
+                            ${buttonText}
+                        </button>
+                    </div>
+                `;
+                D.currentList.insertAdjacentHTML('beforeend', itemHtml);
+            });
+            
+            // Add event listeners to the new buttons
+            D.currentList.querySelectorAll('button').forEach(button => {
+                button.addEventListener('click', handlePostAction);
+            });
+        }
+
+        /**
+         * Renders the list of active matches.
+         */
+        function renderMatches() {
+            D.matchesList.innerHTML = '';
+            D.matchCount.textContent = allMatches.length;
+            D.noMatchesMsg.classList.toggle('hidden', allMatches.length > 0);
+
+            allMatches.forEach(match => {
+                const otherUserId = match.initiatorId === userId ? match.recipientId : match.initiatorId;
+                
+                // Use username for chat partner display
+                const chatPartnerName = usersCache[otherUserId] || otherUserId.substring(0, 8) + '...';
+                
+                // Find the associated item (Request or Donation)
+                const item = [...allRequests, ...allDonations].find(i => i.id === match.itemId);
+                const itemTitle = item ? item.title : 'Deleted Item';
+                const itemType = item ? (item.type === COLLECTIONS.REQUESTS ? 'Request' : 'Donation') : 'Unknown';
+
+                const matchHtml = `
+                    <div class="card p-4 border-l-4 border-indigo-500 flex flex-col sm:flex-row justify-between items-center">
+                        <div class="flex-1 min-w-0 mb-3 sm:mb-0">
+                            <h3 class="text-lg font-bold text-gray-800">${itemTitle}</h3>
+                            <p class="text-sm text-gray-600">Matched with <span class="font-semibold">${chatPartnerName}</span> over a ${itemType}.</p>
+                            <p class="text-xs text-gray-500 mt-1">Chat ID: ${match.chatId.substring(0, 10)}...</p>
+                        </div>
+                        <div class="flex space-x-3">
+                            <button 
+                                data-chat-id="${match.chatId}" 
+                                data-partner-id="${otherUserId}"
+                                data-item-title="${itemTitle}"
+                                data-partner-name="${chatPartnerName}"
+                                class="btn btn-primary text-sm"
+                            >
+                                Open Chat
+                            </button>
+                            <button 
+                                data-match-id="${match.id}" 
+                                class="btn bg-red-500 hover:bg-red-600 text-white text-sm"
+                            >
+                                End Match
+                            </button>
+                        </div>
+                    </div>
+                `;
+                D.matchesList.insertAdjacentHTML('beforeend', matchHtml);
+            });
+            
+            // Add event listeners for match actions
+            D.matchesList.querySelectorAll('.btn-primary').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    // Pass partnerName to openChat
+                    openChat(e.target.dataset.chatId, e.target.dataset.partnerId, e.target.dataset.itemTitle, e.target.dataset.partnerName);
+                });
+            });
+            D.matchesList.querySelectorAll('.bg-red-500').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    handleEndMatch(e.target.dataset.matchId);
+                });
+            });
+        }
+        
+        /**
+         * Renders the user's profile information. (NEW FUNCTION)
+         */
+        function renderProfile() {
+            // Get current user data
+            const user = auth.currentUser;
+            const currentUsername = usersCache[userId] || 'N/A';
+            const currentEmail = user ? user.email || 'Anonymous User' : 'N/A';
+
+            D.profileUsername.textContent = currentUsername;
+            D.profileEmail.textContent = currentEmail;
+            D.editUsernameInput.value = currentUsername;
+            
+            // Hide edit section when viewing profile
+            D.profileEditSection.classList.add('hidden');
+            D.editProfileButton.classList.remove('hidden');
+            
+            // Disable editing for anonymous users
+            if (user && user.isAnonymous) {
+                D.editProfileButton.disabled = true;
+                D.editProfileButton.textContent = 'Cannot Edit (Anonymous)';
+                D.editProfileButton.classList.add('opacity-50', 'cursor-not-allowed');
+            } else {
+                D.editProfileButton.disabled = false;
+                D.editProfileButton.textContent = 'Edit Profile';
+                D.editProfileButton.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+        
+        /**
+         * Toggles the visibility of the profile edit section. (NEW FUNCTION)
+         */
+        function toggleProfileEdit(show) {
+            D.profileEditSection.classList.toggle('hidden', !show);
+            D.editProfileButton.classList.toggle('hidden', show);
+            if (show) {
+                // Ensure the input field is pre-populated with current value
+                D.editUsernameInput.value = D.profileUsername.textContent; 
+            }
+        }
+        
+        /**
+         * Handles saving changes to the user's profile. (NEW FUNCTION)
+         */
+        async function saveProfile() {
+            const newUsername = D.editUsernameInput.value.trim();
+
+            if (!newUsername || newUsername.length < 3) {
+                alertBox('Invalid Username', 'Username must be at least 3 characters long.', 'OK');
+                return;
+            }
+            
+            if (newUsername === D.profileUsername.textContent) {
+                toggleProfileEdit(false);
+                return; // No change
+            }
+
+            D.saveProfileButton.disabled = true;
+            D.saveProfileButton.textContent = 'Saving...';
+            
+            try {
+                // Update the user's profile document in the USERS collection
+                const userRef = doc(window.getPublicCollectionRef(COLLECTIONS.USERS), userId);
+                await setDoc(userRef, { username: newUsername }, { merge: true });
+                
+                alertBox('Success', 'Your profile has been updated.', 'OK', () => {
+                    // Cache listener will update the UI automatically, just hide the form
+                    toggleProfileEdit(false);
+                    // Force refresh profile view to get new data instantly
+                    renderProfile(); 
+                });
+                
+            } catch (error) {
+                console.error("Error saving profile: ", error);
+                alertBox('Error', 'Failed to save profile: ' + error.message, 'OK');
+            } finally {
+                D.saveProfileButton.disabled = false;
+                D.saveProfileButton.textContent = 'Save Changes';
+            }
+        }
+
+        /**
+         * Renders the chat messages.
+         */
+        function renderChat() {
+            D.chatMessages.innerHTML = '';
+            currentChatMessages.forEach(msg => {
+                const isOutgoing = msg.senderId === userId;
+                // Use username for sender label
+                const senderName = usersCache[msg.senderId] || msg.senderId.substring(0, 8) + '...';
+                const senderLabel = isOutgoing ? 'You' : senderName;
+                
+                const bubbleClass = isOutgoing ? 'message-outgoing self-end' : 'message-incoming self-start';
+                const alignClass = isOutgoing ? 'justify-end' : 'justify-start';
+
+                // Safely access timestamp property
+                const timeDisplay = msg.timestamp && msg.timestamp.seconds 
+                    ? new Date(msg.timestamp.seconds * 1000).toLocaleTimeString()
+                    : 'Sending...';
+
+                const msgHtml = `
+                    <div class="flex ${alignClass}">
+                        <div class="chat-message-bubble ${bubbleClass}">
+                            <div class="text-xs font-bold ${isOutgoing ? 'text-white/70' : 'text-gray-900'}">${senderLabel}</div>
+                            <p class="text-sm">${msg.text}</p>
+                            <div class="text-[10px] ${isOutgoing ? 'text-white/50' : 'text-gray-500'} text-right mt-1">
+                                ${timeDisplay}
+                            </div>
+                        </div>
+                    </div>
+                `;
+                D.chatMessages.insertAdjacentHTML('beforeend', msgHtml);
+            });
+
+            // Scroll to the bottom of the chat window
+            D.chatMessages.scrollTop = D.chatMessages.scrollHeight;
+        }
+
+        // --- Core Application Logic ---
+
+        /**
+         * Starts the real-time listeners for all main collections.
+         */
+        function startDataListeners() {
+            // CRITICAL FIX: Ensure userId is set before attempting Firestore operations
+            if (!db || !userId) {
+                console.error("Database not initialized or user not logged in. Cannot start listeners.");
+                return;
+            }
+            
+            // 1. Requests Listener
+            onSnapshot(query(window.getPublicCollectionRef(COLLECTIONS.REQUESTS), orderBy('timestamp', 'desc')), (snapshot) => {
+                allRequests = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                if (currentView === 'requests') renderView('requests');
+            }, error => { console.error("Error listening to Requests:", error); });
+
+            // 2. Donations Listener
+            onSnapshot(query(window.getPublicCollectionRef(COLLECTIONS.DONATIONS), orderBy('timestamp', 'desc')), (snapshot) => {
+                allDonations = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                if (currentView === 'donations') renderView('donations');
+            }, error => { console.error("Error listening to Donations:", error); });
+
+            // 3. Matches Listener (Filtering by current user ID)
+            const qInitiator = query(window.getPublicCollectionRef(COLLECTIONS.MATCHES), where('initiatorId', '==', userId));
+            
+            onSnapshot(qInitiator, (snap1) => {
+                const initiatorMatches = snap1.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                
+                const qRecipientOnce = query(window.getPublicCollectionRef(COLLECTIONS.MATCHES), where('recipientId', '==', userId));
+                
+                getDocs(qRecipientOnce).then(snap2 => {
+                    const recipientMatches = snap2.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                    
+                    allMatches = [...initiatorMatches, ...recipientMatches].filter(m => m.status === 'active');
+                    
+                    if (currentView === 'matches') renderMatches();
+                    D.matchCount.textContent = allMatches.length;
+                    
+                }).catch(error => { console.error("Error fetching recipient matches:", error); });
+
+            }, error => { console.error("Error listening to Initiator Matches:", error); });
+            
+            // 4. Users Listener (for username lookup cache)
+            onSnapshot(window.getPublicCollectionRef(COLLECTIONS.USERS), (snapshot) => {
+                usersCache = {}; // Reset the cache
+                snapshot.docs.forEach(doc => {
+                    // Store username, falling back to a generic name if not set
+                    usersCache[doc.id] = doc.data().username || 'User (' + doc.id.substring(0, 4) + ')'; 
+                });
+                console.log("Users Cache Updated:", Object.keys(usersCache).length, "users loaded.");
+                
+                // Update UI elements that rely on the username cache
+                D.userIdDisplay.textContent = usersCache[userId] || 'Loading...';
+                if (currentView === 'requests' || currentView === 'donations') renderView(currentView);
+                if (currentView === 'matches') renderMatches();
+                if (currentView === 'chat') renderChat();
+                if (currentView === 'profile') renderProfile(); // NEW
+
+            }, error => { console.error("Error listening to Users:", error); });
+        }
+
+        /**
+         * Starts the real-time listener for the currently open chat.
+         */
+        function startChatListener(chatId, partnerId, itemTitle, partnerName) {
+            // Use partnerName for chat title
+            D.chatTitle.textContent = `Chat with ${partnerName} about "${itemTitle}"`;
+
+            // Stop previous chat listener if one exists
+            if (window.chatUnsubscribe) window.chatUnsubscribe(); 
+
+            const chatRef = collection(db, `artifacts/${window.__app_id || LOCAL_APP_ID}/public/data/${COLLECTIONS.CHATS}/${chatId}/messages`);
+            const q = query(chatRef, orderBy('timestamp', 'asc'));
+
+            window.chatUnsubscribe = onSnapshot(q, (snapshot) => {
+                currentChatMessages = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+                if (currentChatId === chatId) { // Only render if this chat is still open
+                    renderChat();
+                }
+            }, error => { console.error("Error listening to Chat Messages:", error); });
+        }
+        
+        /**
+         * Helper function to convert File object to Base64 string.
+         * Resolves with Base64 string or null if no file/error.
+         */
+        function fileToBase64(file) {
+            return new Promise((resolve) => {
+                if (!file) {
+                    resolve(null);
+                    return;
+                }
+                // Check size: Max 1MB limit for Firestore document
+                if (file.size > 1024 * 1024) { 
+                    D.imageError.classList.remove('hidden');
+                    resolve(false); // Signal size error
+                    return;
+                }
+                D.imageError.classList.add('hidden');
+                
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result);
+                reader.onerror = () => resolve(null);
+                reader.readAsDataURL(file);
+            });
+        }
+        
+        /**
+         * Handles the post creation or edit submission.
+         */
+        async function handleSubmitPost(e) {
+            e.preventDefault();
+            
+            if (!userId) {
+                alertBox('Sign-in Required', 'Please sign in or continue anonymously before posting an item.', 'OK');
+                console.error("Posting failed: userId is null.");
+                return;
+            }
+            
+            D.submitPostButton.disabled = true;
+            D.submitPostButton.textContent = 'Processing...';
+
+            const type = D.formType.value; // 'Request' or 'Donation'
+            const collectionName = type === 'Request' ? COLLECTIONS.REQUESTS : COLLECTIONS.DONATIONS;
+
+            let base64Image = null;
+            if (type === 'Donation') {
+                const file = D.formImage.files[0];
+                base64Image = await fileToBase64(file);
+                if (base64Image === false) { // Size error check
+                    D.submitPostButton.disabled = false;
+                    D.submitPostButton.textContent = 'Post Donation';
+                    return;
+                }
+            }
+
+            const newItem = {
+                title: D.formTitleInput.value.trim(),
+                description: D.formDescription.value.trim(),
+                posterId: userId,
+                timestamp: serverTimestamp(),
+                type: collectionName,
+                // Status tracking
+                status: 'Pending', 
+                base64Image: base64Image,
+                isDeleted: false,
+                // MODIFIED: Setting a default category since the input was removed
+                category: 'Other', 
+            };
+
+            try {
+                await addDoc(window.getPublicCollectionRef(collectionName), newItem);
+                
+                // Reset form and go back to list view
+                D.postForm.reset();
+                renderView(collectionName);
+                
+            } catch (error) {
+                console.error("Error adding document: ", error);
+                alertBox('Error', 'Failed to post item: ' + error.message, 'OK');
+            } finally {
+                D.submitPostButton.disabled = false;
+                D.submitPostButton.textContent = type === 'Request' ? 'Post Request' : 'Post Donation';
+            }
+        }
+        
+        /**
+         * Handles the 'Connect', 'Delete', or 'Fulfill' action on a Request/Donation post.
+         */
+        function handlePostAction(e) {
+            const button = e.currentTarget;
+            const action = button.dataset.action;
+            const itemId = button.dataset.id;
+            const postType = button.dataset.type;
+            const posterId = button.dataset.posterId;
+
+            if (action === 'delete') {
+                confirmBox(
+                    'Confirm Deletion', 
+                    'Are you sure you want to delete this post? This cannot be undone.', 
+                    () => deletePost(itemId, postType)
+                );
+            } else if (action === 'fulfill') {
+                confirmBox(
+                    'Mark as Fulfilled',
+                    'Are you sure the need has been met? This will mark the item as Completed and close all active matches.',
+                    () => handleMarkFulfilled(itemId, postType)
+                );
+            } else if (action === 'connect') {
+                 if (posterId === userId) {
+                    alertBox('Wait!', 'You cannot connect with your own post.', 'OK');
+                    return;
+                }
+                
+                // Prevent duplicate matches
+                const alreadyMatched = allMatches.some(match => 
+                    match.itemId === itemId && 
+                    (match.initiatorId === userId || match.recipientId === userId) && 
+                    match.status === 'active'
+                );
+                
+                if (alreadyMatched) {
+                    alertBox('Already Connected', 'You already have an active match for this item. Check your "My Matches" tab.', 'OK');
+                    return;
+                }
+                
+                confirmBox(
+                    'Confirm Connection', 
+                    'Do you want to connect? This will create a private chat with the poster and set the item status to "Matched".', 
+                    () => createMatch(itemId, postType, posterId)
+                );
+            }
+        }
+        
+        /**
+         * Creates a new match, updates item status to 'Matched', and creates a chat room.
+         */
+        async function createMatch(itemId, itemType, posterId) {
+            const batch = writeBatch(db);
+
+            try {
+                // 1. Create a new chat document reference first to get its ID
+                const newChatRef = doc(window.getPublicCollectionRef(COLLECTIONS.CHATS));
+                const chatId = newChatRef.id;
+
+                // 2. Create the Match document
+                const newMatchRef = doc(window.getPublicCollectionRef(COLLECTIONS.MATCHES));
+                
+                // The current user initiates the match, the poster is the recipient
+                const newMatch = {
+                    itemId: itemId,
+                    itemType: itemType,
+                    initiatorId: userId,
+                    recipientId: posterId,
+                    chatId: chatId,
+                    status: 'active',
+                    createdAt: serverTimestamp(),
+                };
+                batch.set(newMatchRef, newMatch);
+                
+                // 3. Create the initial Chat document 
+                batch.set(newChatRef, { 
+                    itemTitle: [...allRequests, ...allDonations].find(i => i.id === itemId)?.title || 'Matched Item',
+                    participants: [userId, posterId],
+                    lastMessageAt: serverTimestamp() 
+                });
+                
+                // 4. Update the item status to 'Matched'
+                const itemRef = doc(window.getPublicCollectionRef(itemType), itemId);
+                batch.update(itemRef, { status: 'Matched' });
+
+                await batch.commit();
+
+                // 5. Success, navigate to the matches view
+                alertBox('Match Created!', 'Connection established! Head to "My Matches" to start chatting. The item status is now Matched.', 'OK', () => {
+                    renderView('matches');
+                });
+                
+            } catch (error) {
+                console.error("Error creating match and chat: ", error);
+                alertBox('Error', 'Failed to create match: ' + error.message, 'OK');
+            }
+        }
+
+        /**
+         * Soft-deletes a user's post (setting isDeleted: true).
+         */
+        async function deletePost(itemId, postType) {
+            try {
+                const itemRef = doc(window.getPublicCollectionRef(postType), itemId);
+                await setDoc(itemRef, { isDeleted: true }, { merge: true }); // Soft delete/mark as deleted
+                alertBox('Success', 'Post deleted successfully.', 'OK', () => {
+                    // Force refresh list view to remove it
+                    renderView(postType);
+                });
+            } catch (error) {
+                console.error("Error deleting post: ", error);
+                alertBox('Error', 'Failed to delete post: ' + error.message, 'OK');
+            }
+        }
+        
+        /**
+         * Marks a Request/Donation as Fulfilled/Completed and ends all related matches.
+         */
+        async function handleMarkFulfilled(itemId, itemType) {
+            const batch = writeBatch(db);
+            
+            try {
+                // 1. Update the item status to 'Completed'
+                const itemRef = doc(window.getPublicCollectionRef(itemType), itemId);
+                batch.update(itemRef, { status: 'Completed' });
+                
+                // 2. Find and end all active matches related to this item
+                const activeMatches = allMatches.filter(m => m.itemId === itemId && m.status === 'active');
+                
+                activeMatches.forEach(match => {
+                    const matchRef = doc(window.getPublicCollectionRef(COLLECTIONS.MATCHES), match.id);
+                    batch.update(matchRef, { 
+                        status: 'ended',
+                        endedAt: serverTimestamp() 
+                    });
+                });
+
+                await batch.commit();
+
+                alertBox('Success!', 'Item marked as Completed. All related matches have been closed.', 'OK', () => {
+                    renderView(itemType); // Refresh the list view
+                });
+
+            } catch (error) {
+                console.error("Error fulfilling item: ", error);
+                alertBox('Error', 'Failed to mark item as fulfilled: ' + error.message, 'OK');
+            }
+        }
+        
+        /**
+         * Opens the chat view and starts the message listener.
+         */
+        function openChat(chatId, partnerId, itemTitle, partnerName) {
+            currentChatId = chatId;
+            startChatListener(chatId, partnerId, itemTitle, partnerName);
+            renderView('chat');
+        }
+
+        /**
+         * Handles sending a message in the current chat.
+         */
+        async function handleSendMessage() {
+            const messageText = D.chatInput.value.trim();
+            if (!messageText || !currentChatId) return;
+
+            const chatRef = collection(db, `artifacts/${window.__app_id || LOCAL_APP_ID}/public/data/${COLLECTIONS.CHATS}/${currentChatId}/messages`);
+
+            const newMessage = {
+                text: messageText,
+                senderId: userId,
+                timestamp: serverTimestamp(),
+            };
+
+            try {
+                await addDoc(chatRef, newMessage);
+                D.chatInput.value = ''; // Clear input
+            } catch (error) {
+                console.error("Error sending message: ", error);
+                alertBox('Error', 'Failed to send message: ' + error.message, 'OK');
+            }
+        }
+        
+        /**
+         * Handles ending an active match.
+         */
+        function handleEndMatch(matchId) {
+             confirmBox(
+                'Confirm End Match', 
+                'Are you sure you want to end this match? The chat will be closed.', 
+                () => endMatch(matchId)
+            );
+        }
+
+        async function endMatch(matchId) {
+            try {
+                const matchRef = doc(window.getPublicCollectionRef(COLLECTIONS.MATCHES), matchId);
+                // Mark the match as ended
+                await setDoc(matchRef, { 
+                    status: 'ended',
+                    endedAt: serverTimestamp() 
+                }, { merge: true });
+
+                alertBox('Match Ended', 'The match has been successfully closed.', 'OK', () => {
+                    renderView('matches'); // Refresh the matches list
+                });
+
+            } catch (error) {
+                console.error("Error ending match: ", error);
+                alertBox('Error', 'Failed to end match: ' + error.message, 'OK');
+            }
+        }
+        
+        // --- Authentication Logic ---
+
+        function showAuthScreen(isLoginMode) {
+            D.mainApp.classList.add('hidden');
+            D.authContainer.classList.remove('hidden');
+            
+            isLogin = isLoginMode;
+            if (isLoginMode) {
+                D.authTitle.textContent = 'Sign In';
+                D.authButton.textContent = 'Sign In';
+                D.toggleAuth.textContent = 'New user? Register Here';
+                D.usernameRegister.classList.add('hidden'); // NEW: Hide username on login
+            } else {
+                D.authTitle.textContent = 'Register';
+                D.authButton.textContent = 'Register';
+                D.toggleAuth.textContent = 'Already have an account? Sign In';
+                D.usernameRegister.classList.remove('hidden'); // NEW: Show username on register
+            }
+            D.email.value = '';
+            D.password.value = '';
+            D.usernameRegister.value = ''; // NEW: Clear username field
+            D.authMessage.classList.add('hidden');
+            D.anonLoader.classList.add('hidden');
+            D.signInAnon.classList.remove('hidden');
+        }
+
+        function showMainApp() {
+            D.authContainer.classList.add('hidden');
+            D.mainApp.classList.remove('hidden');
+            renderView(currentView);
+        }
+
+        async function handleAuthAction() {
+            const email = D.email.value.trim();
+            const password = D.password.value.trim();
+
+            if (!email || !password) {
+                D.authMessage.textContent = 'Email and password are required.';
+                D.authMessage.classList.remove('hidden');
+                return;
+            }
+            
+            // NEW: Registration validation
+            if (!isLogin) {
+                const username = D.usernameRegister.value.trim();
+                if (!username || username.length < 3) {
+                    D.authMessage.textContent = 'A username of at least 3 characters is required for registration.';
+                    D.authMessage.classList.remove('hidden');
+                    return;
+                }
+            }
+
+            D.authButton.disabled = true;
+            D.authButton.textContent = isLogin ? 'Signing In...' : 'Registering...';
+            D.authMessage.classList.add('hidden');
+
+            try {
+                if (isLogin) {
+                    await signInWithEmailAndPassword(auth, email, password);
+                } else {
+                    const username = D.usernameRegister.value.trim(); 
+                    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+                    const newUserId = userCredential.user.uid;
+                    
+                    // Create a user profile with the entered username
+                    await setDoc(doc(window.getPublicCollectionRef(COLLECTIONS.USERS), newUserId), {
+                        username: username,
+                        createdAt: serverTimestamp(),
+                    });
+                }
+                // AuthStateChanged listener handles showMainApp()
+
+            } catch (error) {
+                D.authMessage.textContent = error.message;
+                D.authMessage.classList.remove('hidden');
+                console.error("Auth error:", error);
+            } finally {
+                D.authButton.disabled = false;
+                D.authButton.textContent = isLogin ? 'Sign In' : 'Register';
+            }
+        }
+
+        /**
+         * Ensures anonymous sign-in is robust and creates a profile.
+         */
+        async function handleAnonSignIn() {
+            D.signInAnon.classList.add('hidden');
+            D.anonLoader.classList.remove('hidden');
+            D.authMessage.classList.add('hidden');
+            try {
+                // This call triggers the onAuthStateChanged listener when successful
+                const userCredential = await signInAnonymously(auth);
+                const anonUserId = userCredential.user.uid;
+
+                // Create a profile for the anonymous user if it doesn't exist
+                await setDoc(doc(window.getPublicCollectionRef(COLLECTIONS.USERS), anonUserId), {
+                    username: 'Anon-' + anonUserId.substring(0, 6),
+                    createdAt: serverTimestamp(),
+                }, { merge: true }); // Use merge to avoid overwriting if listener is fast
+                
+                console.log("Anonymous sign-in attempt successful for user:", anonUserId);
+                // onAuthStateChanged will handle the UI update
+            } catch (error) {
+                console.error("Anonymous sign-in error:", error);
+                D.signInAnon.classList.remove('hidden');
+                D.anonLoader.classList.add('hidden');
+                alertBox('Sign In Failed', 'Could not sign in anonymously. Check your Firebase configuration and security rules. Error: ' + error.message, 'OK');
+            }
+        }
+        
+        async function handleSignOut() {
+            try {
+                if (window.chatUnsubscribe) window.chatUnsubscribe(); // Stop any active chat listener
+                await signOut(auth);
+                // AuthStateChanged listener handles showAuthScreen()
+            } catch (error) {
+                console.error("Sign out error:", error);
+            }
+        }
+        
+        // --- Modal/Message Box Utility ---
+
+        /**
+         * Displays a custom modal dialog for simple alerts.
+         */
+        function alertBox(title, body, confirmText, onConfirm) {
+            D.msgTitle.textContent = title;
+            D.msgBody.textContent = body;
+            D.msgConfirm.textContent = confirmText;
+            D.msgConfirm.classList.remove('hidden');
+            D.msgCancel.classList.add('hidden');
+
+            D.msgConfirm.onclick = () => {
+                D.msgBox.classList.add('hidden');
+                if (onConfirm) onConfirm();
+            };
+            D.msgBox.classList.remove('hidden');
+        }
+
+        /**
+         * Displays a custom modal dialog for confirmation (replaces window.confirm).
+         */
+        function confirmBox(title, body, onConfirm, onCancel) {
+            D.msgTitle.textContent = title;
+            D.msgBody.textContent = body;
+            D.msgConfirm.textContent = 'Yes, Proceed';
+            D.msgCancel.textContent = 'Cancel';
+            D.msgConfirm.classList.remove('hidden');
+            D.msgCancel.classList.remove('hidden');
+
+            D.msgConfirm.onclick = () => {
+                D.msgBox.classList.add('hidden');
+                if (onConfirm) onConfirm();
+            };
+
+            D.msgCancel.onclick = () => {
+                D.msgBox.classList.add('hidden');
+                if (onCancel) onCancel();
+            };
+            
+            D.msgBox.classList.remove('hidden');
+        }
+
+        // --- Event Listeners ---
+        
+        function setupEventListeners() {
+            // Tab changes
+            D.tabRequests.addEventListener('click', () => renderView('requests'));
+            D.tabDonations.addEventListener('click', () => renderView('donations'));
+            D.tabMatches.addEventListener('click', () => renderView('matches'));
+            D.tabProfile.addEventListener('click', () => renderView('profile')); // NEW
+            
+            // MODIFIED: Instant Search implementation
+            D.searchInput.addEventListener('input', () => {
+                // Store the trimmed, lowercased query for use in renderList
+                currentSearchQuery = D.searchInput.value.trim().toLowerCase(); 
+                
+                // Only re-render if we are in a list view
+                if (currentView === 'requests' || currentView === 'donations') {
+                    renderView(currentView);
+                }
+            });
+            // END MODIFIED
+
+            // Form toggle
+            D.toggleFormButton.addEventListener('click', () => renderView('form'));
+            D.cancelFormButton.addEventListener('click', () => renderView(D.formType.value === 'Request' ? 'requests' : 'donations'));
+            
+            // Conditional image input visibility based on form type
+            D.formType.addEventListener('change', () => {
+                const type = D.formType.value;
+                D.formTitle.textContent = type === 'Request' ? 'Post a New Request' : 'Post a New Donation';
+                D.submitPostButton.textContent = type === 'Request' ? 'Post Request' : 'Post Donation';
+                D.formImageGroup.classList.toggle('hidden', type === 'Request');
+            });
+            
+            D.postForm.addEventListener('submit', handleSubmitPost);
+
+            // Chat actions
+            D.closeChatButton.addEventListener('click', () => {
+                if (window.chatUnsubscribe) window.chatUnsubscribe();
+                currentChatId = null;
+                renderView('matches');
+            });
+            D.sendChatButton.addEventListener('click', handleSendMessage);
+            D.chatInput.addEventListener('keypress', (e) => {
+                if (e.key === 'Enter') handleSendMessage();
+            });
+
+            // Profile Actions (NEW)
+            D.editProfileButton.addEventListener('click', () => toggleProfileEdit(true));
+            D.cancelEditButton.addEventListener('click', () => toggleProfileEdit(false));
+            D.saveProfileButton.addEventListener('click', saveProfile);
+
+
+            // Auth actions
+            D.toggleAuth.addEventListener('click', () => showAuthScreen(!isLogin));
+            D.authButton.addEventListener('click', handleAuthAction);
+            D.signInAnon.addEventListener('click', handleAnonSignIn);
+            D.signOutButton.addEventListener('click', handleSignOut);
+        }
+        
+        // --- Initialization ---
+        
+        window.onload = function() {
+            setupEventListeners();
+            getFirebaseConfigAndInit();
+        }
+
+    </script>
+</body>
+</html>
